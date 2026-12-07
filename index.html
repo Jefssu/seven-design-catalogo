@@ -153,13 +153,17 @@
                     <span>Ver Catálogo</span>
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                 </a>
+                <a id="hero-wa-button" href="https://wa.me/5511999998888" target="_blank" class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-black font-bold px-8 py-4 rounded-xl shadow-lg shadow-emerald-500/20 transition-all hover:scale-105 active:scale-95 text-sm uppercase tracking-wider">
+                    <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.572-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
+                    <span>Orçamento</span>
+                </a>
             </div>
         </div>
     </section>
 
     <!-- Dynamic Banners Carousel Section -->
     <section id="banners-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8 hidden">
-        <div class="relative rounded-2xl overflow-hidden border border-dark-border bg-dark-card shadow-2xl group">
+        <div class="relative overflow-hidden group">
             <!-- Slides Container -->
             <div id="banners-track" class="flex transition-transform duration-500 ease-out">
                 <!-- Dynamic banner slides injected via JS -->
@@ -428,7 +432,7 @@
                             Adicionar Banner
                         </button>
                     </div>
-                    <p class="text-[11px] text-gray-500 mb-3">Tamanho recomendado: 1920x600px ou 1920x500px (formato panorâmico).</p>
+                    <p class="text-[11px] text-gray-500 mb-3">Tamanho obrigatório: 800x450px (formato 16:9 ideal para celular e computador sem cortes).</p>
 
                     <!-- Banners list -->
                     <div id="admin-banners-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -579,7 +583,16 @@
         let currentEditProductId = null;
         let confirmCallback = null;
 
+        function updateHeroWhatsAppLink() {
+            const heroWaBtn = document.getElementById('hero-wa-button');
+            if (heroWaBtn) {
+                const msg = encodeURIComponent("Olá! Visitei o catálogo da SEVEN DESIGN e gostaria de fazer um orçamento / tirar uma dúvida.");
+                heroWaBtn.href = `https://wa.me/${whatsappNumber}?text=${msg}`;
+            }
+        }
+
         async function initAuthAndData() {
+            updateHeroWhatsAppLink();
             try {
                 if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
                     await signInWithCustomToken(auth, __initial_auth_token);
@@ -598,6 +611,7 @@
                     adminPin = data.adminPin || "1234";
                     document.getElementById('cfg-whatsapp').value = whatsappNumber;
                     document.getElementById('cfg-admin-pin').value = adminPin;
+                    updateHeroWhatsAppLink();
                 } else {
                     setDoc(settingsDocRef, { whatsapp: whatsappNumber, adminPin: adminPin }).catch(e => console.warn("Aviso ao criar config inicial:", e));
                 }
@@ -930,7 +944,9 @@
             const prevBtn = document.getElementById('banner-prev-btn');
             const nextBtn = document.getElementById('banner-next-btn');
 
-            if (!banners || banners.length === 0) {
+            const visibleBanners = banners.filter(b => b.active !== false);
+
+            if (!visibleBanners || visibleBanners.length === 0) {
                 section.classList.add('hidden');
                 if (bannerInterval) clearInterval(bannerInterval);
                 return;
@@ -939,77 +955,90 @@
             section.classList.remove('hidden');
             currentBannerIndex = 0;
 
-            track.innerHTML = banners.map(b => {
-                const imgTag = `<img src="${b.imageUrl}" alt="Banner Promocional" class="block w-full h-auto max-w-4xl mx-auto object-contain">`;
+            track.innerHTML = visibleBanners.map(b => {
+                const imgTag = `<img src="${b.imageUrl}" alt="Banner Promocional" class="w-full max-w-[960px] aspect-video object-contain rounded-2xl mx-auto shadow-2xl">`;
                 return `
-                    <div class="w-full flex-shrink-0">
-                        ${b.link ? `<a href="${b.link}" ${b.link.startsWith('http') ? 'target="_blank"' : ''} class="block w-full">${imgTag}</a>` : imgTag}
+                    <div class="w-full flex-shrink-0 flex items-center justify-center">
+                        ${b.link ? `<a href="${b.link}" ${b.link.startsWith('http') ? 'target="_blank"' : ''} class="block w-full flex justify-center">${imgTag}</a>` : imgTag}
                     </div>
                 `;
             }).join('');
 
-            if (banners.length > 1) {
+            if (visibleBanners.length > 1) {
                 prevBtn.classList.remove('hidden');
                 nextBtn.classList.remove('hidden');
                 dots.classList.remove('hidden');
-                dots.innerHTML = banners.map((_, idx) => `
+
+                dots.innerHTML = visibleBanners.map((_, idx) => `
                     <button onclick="window.goToBanner(${idx})" class="w-2.5 h-2.5 rounded-full transition-all ${idx === 0 ? 'bg-brand-cyan w-6' : 'bg-white/40 hover:bg-white/70'}"></button>
                 `).join('');
-                startBannerAutoPlay();
+
+                if (bannerInterval) clearInterval(bannerInterval);
+                bannerInterval = setInterval(() => {
+                    window.nextBanner();
+                }, 5000);
             } else {
                 prevBtn.classList.add('hidden');
                 nextBtn.classList.add('hidden');
                 dots.classList.add('hidden');
                 if (bannerInterval) clearInterval(bannerInterval);
             }
-            updateBannerPosition();
+
+            updateBannerSlide();
         }
 
-        function updateBannerPosition() {
+        function updateBannerSlide() {
             const track = document.getElementById('banners-track');
             const dots = document.getElementById('banners-dots');
+            const visibleBanners = banners.filter(b => b.active !== false);
             if (!track) return;
+
             track.style.transform = `translateX(-${currentBannerIndex * 100}%)`;
-            if (dots && banners.length > 1) {
+
+            if (dots && visibleBanners.length > 1) {
                 Array.from(dots.children).forEach((dot, idx) => {
-                    dot.className = `w-2.5 h-2.5 rounded-full transition-all ${idx === currentBannerIndex ? 'bg-brand-cyan w-6' : 'bg-white/40 hover:bg-white/70'}`;
+                    if (idx === currentBannerIndex) {
+                        dot.className = 'h-2.5 rounded-full transition-all bg-brand-cyan w-6';
+                    } else {
+                        dot.className = 'w-2.5 h-2.5 rounded-full transition-all bg-white/40 hover:bg-white/70';
+                    }
                 });
             }
         }
 
-        window.goToBanner = function(index) {
-            currentBannerIndex = index;
-            updateBannerPosition();
-            startBannerAutoPlay();
+        window.nextBanner = function() {
+            const visibleBanners = banners.filter(b => b.active !== false);
+            if (visibleBanners.length <= 1) return;
+            currentBannerIndex = (currentBannerIndex + 1) % visibleBanners.length;
+            updateBannerSlide();
         };
 
-        function nextBanner() {
-            if (banners.length <= 1) return;
-            currentBannerIndex = (currentBannerIndex + 1) % banners.length;
-            updateBannerPosition();
-        }
+        window.prevBanner = function() {
+            const visibleBanners = banners.filter(b => b.active !== false);
+            if (visibleBanners.length <= 1) return;
+            currentBannerIndex = (currentBannerIndex - 1 + visibleBanners.length) % visibleBanners.length;
+            updateBannerSlide();
+        };
 
-        function prevBanner() {
-            if (banners.length <= 1) return;
-            currentBannerIndex = (currentBannerIndex - 1 + banners.length) % banners.length;
-            updateBannerPosition();
-        }
-
-        function startBannerAutoPlay() {
-            if (bannerInterval) clearInterval(bannerInterval);
-            if (banners.length > 1) {
-                bannerInterval = setInterval(nextBanner, 5000);
-            }
-        }
-
-        document.getElementById('banner-next-btn')?.addEventListener('click', () => {
-            nextBanner();
-            startBannerAutoPlay();
-        });
+        window.goToBanner = function(idx) {
+            currentBannerIndex = idx;
+            updateBannerSlide();
+        };
 
         document.getElementById('banner-prev-btn')?.addEventListener('click', () => {
-            prevBanner();
-            startBannerAutoPlay();
+            window.prevBanner();
+            if (bannerInterval) {
+                clearInterval(bannerInterval);
+                bannerInterval = setInterval(() => window.nextBanner(), 5000);
+            }
+        });
+
+        document.getElementById('banner-next-btn')?.addEventListener('click', () => {
+            window.nextBanner();
+            if (bannerInterval) {
+                clearInterval(bannerInterval);
+                bannerInterval = setInterval(() => window.nextBanner(), 5000);
+            }
         });
 
         document.getElementById('add-banner-btn')?.addEventListener('click', async () => {
@@ -1023,21 +1052,39 @@
                 return;
             }
 
-            try {
-                await addDoc(bannersColRef, { imageUrl, link });
-                urlInput.value = '';
-                linkInput.value = '';
-            } catch (err) {
-                console.warn("Firebase sem permissão para 'banners', salvando localmente:", err);
-                const newBanner = { id: 'local_' + Date.now(), imageUrl, link };
-                banners.push(newBanner);
-                localStorage.setItem('seven_banners_fallback', JSON.stringify(banners));
-                renderBannersCarousel();
-                renderAdminBannersList();
-                urlInput.value = '';
-                linkInput.value = '';
-                showCustomConfirm("Salvo Localmente", "O banner foi salvo neste navegador! Para sincronizar na nuvem para todos os clientes, libere as regras do Firestore no painel do Firebase.", null, false);
-            }
+            // Validação das dimensões da imagem (800x450px)
+            const imgValidator = new Image();
+            imgValidator.onload = async () => {
+                if (imgValidator.naturalWidth !== 800 || imgValidator.naturalHeight !== 450) {
+                    showCustomConfirm(
+                        "Dimensão Inválida",
+                        `Esta imagem possui ${imgValidator.naturalWidth}x${imgValidator.naturalHeight}px. Por favor, envie um banner exatamente no tamanho 800x450px.`,
+                        null,
+                        false
+                    );
+                    return;
+                }
+
+                try {
+                    await addDoc(bannersColRef, { imageUrl, link, active: true });
+                    urlInput.value = '';
+                    linkInput.value = '';
+                } catch (err) {
+                    console.warn("Firebase sem permissão para 'banners', salvando localmente:", err);
+                    const newBanner = { id: 'local_' + Date.now(), imageUrl, link, active: true };
+                    banners.push(newBanner);
+                    localStorage.setItem('seven_banners_fallback', JSON.stringify(banners));
+                    renderBannersCarousel();
+                    renderAdminBannersList();
+                    urlInput.value = '';
+                    linkInput.value = '';
+                    showCustomConfirm("Salvo Localmente", "O banner foi salvo neste navegador! Para sincronizar na nuvem para todos os clientes, libere as regras do Firestore no painel do Firebase.", null, false);
+                }
+            };
+            imgValidator.onerror = () => {
+                showCustomConfirm("Erro na Imagem", "Não foi possível carregar a imagem a partir deste link. Verifique se a URL está correta.", null, false);
+            };
+            imgValidator.src = imageUrl;
         });
 
         function renderAdminBannersList() {
@@ -1049,21 +1096,55 @@
                 return;
             }
 
-            container.innerHTML = banners.map(b => `
-                <div class="flex items-center justify-between gap-3 p-3 bg-dark-input border border-dark-border rounded-xl">
-                    <div class="flex items-center gap-3 overflow-hidden">
-                        <img src="${b.imageUrl}" class="w-20 h-12 rounded-lg object-cover bg-dark-bg border border-dark-border flex-shrink-0">
-                        <div class="truncate">
-                            <p class="text-xs text-gray-300 truncate">${b.imageUrl}</p>
-                            ${b.link ? `<span class="text-[10px] text-brand-cyan block truncate">Link: ${b.link}</span>` : `<span class="text-[10px] text-gray-500 block">Sem link</span>`}
+            container.innerHTML = banners.map(b => {
+                const isVisible = b.active !== false;
+                return `
+                    <div class="flex items-center justify-between gap-3 p-3 bg-dark-input border ${isVisible ? 'border-dark-border' : 'border-amber-500/30 bg-amber-500/5'} rounded-xl">
+                        <div class="flex items-center gap-3 overflow-hidden">
+                            <img src="${b.imageUrl}" class="w-20 h-12 rounded-lg object-cover bg-dark-bg border border-dark-border flex-shrink-0 ${!isVisible ? 'opacity-50' : ''}">
+                            <div class="truncate">
+                                <div class="flex items-center gap-2 mb-0.5">
+                                    ${!isVisible ? `<span class="bg-amber-500/20 text-amber-400 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border border-amber-500/30">Oculto</span>` : `<span class="bg-emerald-500/20 text-emerald-400 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border border-emerald-500/30">Visível</span>`}
+                                </div>
+                                <p class="text-xs text-gray-300 truncate">${b.imageUrl}</p>
+                                ${b.link ? `<span class="text-[10px] text-brand-cyan block truncate">Link: ${b.link}</span>` : `<span class="text-[10px] text-gray-500 block">Sem link</span>`}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <button onclick="window.toggleBannerVisibility('${b.id}')" class="${isVisible ? 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border-amber-500/20' : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/20'} border text-xs px-3 py-1.5 rounded-lg font-semibold transition-colors">
+                                ${isVisible ? 'Ocultar' : 'Exibir'}
+                            </button>
+                            <button onclick="window.removeBanner('${b.id}')" class="bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 text-xs px-3 py-1.5 rounded-lg font-semibold transition-colors">
+                                Excluir
+                            </button>
                         </div>
                     </div>
-                    <button onclick="window.removeBanner('${b.id}')" class="bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 text-xs px-3 py-1.5 rounded-lg font-semibold transition-colors flex-shrink-0">
-                        Excluir
-                    </button>
-                </div>
-            `).join('');
+                `;
+            }).join('');
         }
+
+        window.toggleBannerVisibility = async function(id) {
+            const banner = banners.find(b => b.id === id);
+            if (!banner) return;
+
+            const newStatus = banner.active === false ? true : false;
+            try {
+                if (id.startsWith('local_')) {
+                    banner.active = newStatus;
+                    localStorage.setItem('seven_banners_fallback', JSON.stringify(banners));
+                    renderBannersCarousel();
+                    renderAdminBannersList();
+                } else {
+                    await updateDoc(doc(bannersColRef, id), { active: newStatus });
+                }
+            } catch (err) {
+                console.warn("Erro ao alterar visibilidade do banner no Firebase, atualizando localmente:", err);
+                banner.active = newStatus;
+                localStorage.setItem('seven_banners_fallback', JSON.stringify(banners));
+                renderBannersCarousel();
+                renderAdminBannersList();
+            }
+        };
 
         window.removeBanner = function(id) {
             showCustomConfirm("Excluir Banner", "Deseja remover este banner do site?", async () => {
@@ -1250,6 +1331,7 @@
             const val = document.getElementById('cfg-whatsapp').value.trim();
             if (!val) return;
             whatsappNumber = val;
+            updateHeroWhatsAppLink();
             try {
                 await setDoc(settingsDocRef, { whatsapp: val, adminPin: adminPin }, { merge: true });
                 showCustomConfirm("Sucesso", "Número do WhatsApp atualizado na nuvem!", null, false);
