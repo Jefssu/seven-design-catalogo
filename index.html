@@ -283,6 +283,15 @@
                                 R$ 0,00
                             </div>
 
+                            <!-- Dimensions Section -->
+                            <div id="modal-dimensions-container" class="mb-6 hidden">
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">Dimensões</h4>
+                                <div id="modal-dimensions" class="bg-dark-bg border border-dark-border rounded-xl px-4 py-3 text-sm text-gray-200">
+                                    --
+                                </div>
+                                <p class="text-[11px] text-gray-500 mt-1.5">(A) Altura • (L) Largura • (P) Profundidade</p>
+                            </div>
+
                             <div class="mb-6">
                                 <h4 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2">Descrição</h4>
                                 <p id="modal-description" class="text-sm text-gray-300 leading-relaxed whitespace-pre-line">
@@ -488,6 +497,25 @@
                             <label class="block text-xs font-semibold text-gray-400 mb-1">URLs das Fotos (Separadas por vírgula)</label>
                             <input type="text" id="p-images" required placeholder="https://i.ibb.co/foto1.jpg, https://i.ibb.co/foto2.jpg" class="w-full bg-dark-input border border-dark-border rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-brand-cyan">
                             <span class="text-[11px] text-gray-500">Cole os links diretos das fotos da internet.</span>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-400 mb-1">Dimensões do Produto (Opcional)</label>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div>
+                                    <label class="block text-[11px] text-gray-400 mb-1">Altura (A)</label>
+                                    <input type="text" id="p-dim-a" placeholder="Ex: 12 cm" class="w-full bg-dark-input border border-dark-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-brand-cyan">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] text-gray-400 mb-1">Largura (L)</label>
+                                    <input type="text" id="p-dim-l" placeholder="Ex: 8 cm" class="w-full bg-dark-input border border-dark-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-brand-cyan">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] text-gray-400 mb-1">Profundidade (P)</label>
+                                    <input type="text" id="p-dim-p" placeholder="Ex: 10 cm" class="w-full bg-dark-input border border-dark-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-brand-cyan">
+                                </div>
+                            </div>
+                            <span class="text-[11px] text-gray-500 mt-1 block">Preencha apenas as medidas que desejar exibir para o cliente.</span>
                         </div>
 
                         <div>
@@ -824,6 +852,29 @@
             filterProducts();
         };
 
+        function formatDimensionsDisplay(item) {
+            const parts = [];
+            if (item.dimA && item.dimA.trim() !== "") {
+                parts.push(`<span class="font-bold text-brand-cyan">(A)</span> ${item.dimA.trim()}`);
+            }
+            if (item.dimL && item.dimL.trim() !== "") {
+                parts.push(`<span class="font-bold text-brand-cyan">(L)</span> ${item.dimL.trim()}`);
+            }
+            if (item.dimP && item.dimP.trim() !== "") {
+                parts.push(`<span class="font-bold text-brand-cyan">(P)</span> ${item.dimP.trim()}`);
+            }
+
+            if (parts.length > 0) {
+                return parts.join(' <span class="text-gray-600 mx-1.5">•</span> ');
+            }
+
+            if (item.dimensions && item.dimensions.trim() !== "") {
+                return item.dimensions.trim();
+            }
+
+            return "";
+        }
+
         // Open Product Modal with Scroll Reset & HTML Bold Support
         window.openProductModal = function(id) {
             const item = products.find(p => p.id === id);
@@ -832,6 +883,17 @@
             document.getElementById('modal-title').innerText = item.name;
             document.getElementById('modal-category').innerText = item.category || 'Geral';
             document.getElementById('modal-price').innerText = Number(item.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+            const dimensionsContainer = document.getElementById('modal-dimensions-container');
+            const dimensionsEl = document.getElementById('modal-dimensions');
+            const formattedDimensions = formatDimensionsDisplay(item);
+            if (formattedDimensions) {
+                dimensionsEl.innerHTML = formattedDimensions;
+                dimensionsContainer.classList.remove('hidden');
+            } else {
+                dimensionsContainer.classList.add('hidden');
+            }
+
             document.getElementById('modal-description').innerHTML = item.description;
 
             // Gallery images
@@ -1278,6 +1340,14 @@
         document.getElementById('product-form').addEventListener('submit', async (e) => {
             e.preventDefault();
 
+            const dimA = document.getElementById('p-dim-a').value.trim();
+            const dimL = document.getElementById('p-dim-l').value.trim();
+            const dimP = document.getElementById('p-dim-p').value.trim();
+            const legacyParts = [];
+            if (dimA) legacyParts.push(`(A) ${dimA}`);
+            if (dimL) legacyParts.push(`(L) ${dimL}`);
+            if (dimP) legacyParts.push(`(P) ${dimP}`);
+
             const pData = {
                 name: document.getElementById('p-name').value.trim(),
                 price: parseFloat(document.getElementById('p-price').value),
@@ -1285,6 +1355,10 @@
                 featured: document.getElementById('p-featured').value === 'true',
                 active: document.getElementById('p-active').value === 'true',
                 images: document.getElementById('p-images').value.split(',').map(s => s.trim()).filter(Boolean),
+                dimA,
+                dimL,
+                dimP,
+                dimensions: legacyParts.join(' x '),
                 description: document.getElementById('p-description').value.trim(),
                 colors: currentProductColors
             };
@@ -1379,6 +1453,9 @@
             document.getElementById('p-featured').value = item.featured ? 'true' : 'false';
             document.getElementById('p-active').value = item.active !== false ? 'true' : 'false';
             document.getElementById('p-images').value = (item.images || []).join(', ');
+            document.getElementById('p-dim-a').value = item.dimA || '';
+            document.getElementById('p-dim-l').value = item.dimL || '';
+            document.getElementById('p-dim-p').value = item.dimP || '';
             document.getElementById('p-description').value = item.description;
 
             currentProductColors = item.colors || [];
