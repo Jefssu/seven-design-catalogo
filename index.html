@@ -940,7 +940,7 @@
             currentBannerIndex = 0;
 
             track.innerHTML = banners.map(b => {
-                const imgTag = `<img src="${b.imageUrl}" alt="Banner Promocional" class="w-full h-48 sm:h-72 md:h-96 object-cover">`;
+                const imgTag = `<img src="${b.imageUrl}" alt="Banner Promocional" class="block w-full h-auto max-w-4xl mx-auto object-contain">`;
                 return `
                     <div class="w-full flex-shrink-0">
                         ${b.link ? `<a href="${b.link}" ${b.link.startsWith('http') ? 'target="_blank"' : ''} class="block w-full">${imgTag}</a>` : imgTag}
