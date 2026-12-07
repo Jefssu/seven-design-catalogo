@@ -427,7 +427,7 @@
                     <h3 class="text-sm font-bold uppercase tracking-wider text-brand-cyan mb-3">Gerenciar Banners do Site</h3>
                     <div class="flex flex-col sm:flex-row items-center gap-3 mb-4">
                         <input type="text" id="new-banner-url" placeholder="URL da Imagem do Banner (ex: Cloudinary)" class="w-full sm:flex-1 bg-dark-input border border-dark-border rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-brand-cyan">
-                        <input type="text" id="new-banner-link" placeholder="Link ao clicar (opcional, ex: #catalogo)" class="w-full sm:w-64 bg-dark-input border border-dark-border rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-brand-cyan">
+                        <input type="text" id="new-banner-link" placeholder="Link ao clicar (ex: #catalogo?categoria=Natal ou https://wa.me/...)" class="w-full sm:w-64 bg-dark-input border border-dark-border rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-brand-cyan">
                         <button id="add-banner-btn" class="w-full sm:w-auto bg-brand-cyan hover:bg-cyan-400 text-black font-bold px-6 py-2.5 rounded-xl text-xs transition-colors whitespace-nowrap">
                             Adicionar Banner
                         </button>
@@ -578,10 +578,80 @@
         let whatsappNumber = "5511999998888";
         let adminPin = "1234";
         let activeCategory = "Todas";
+        let pendingCategoryFilter = null;
         let searchQuery = "";
         let currentProductColors = [];
         let currentEditProductId = null;
         let confirmCallback = null;
+
+        function normalizeText(str) {
+            return String(str || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .trim()
+                .toLowerCase();
+        }
+
+        function extractCategoryFromLink(link) {
+            if (!link) return null;
+            const cleanLink = link.trim();
+            const match = cleanLink.match(/[?&]categoria=([^&#]+)/i);
+            if (match && match[1]) {
+                try {
+                    return decodeURIComponent(match[1].replace(/\+/g, ' '));
+                } catch {
+                    return match[1];
+                }
+            }
+            return null;
+        }
+
+        function applyCategoryFromLink(rawCategory, shouldScroll = true) {
+            if (!rawCategory) return false;
+            const targetNorm = normalizeText(rawCategory);
+            if (!targetNorm || targetNorm === 'todas') {
+                activeCategory = "Todas";
+                renderCategoryPills();
+                filterProducts();
+                if (shouldScroll) {
+                    document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth' });
+                }
+                return true;
+            }
+
+            const matchedCat = categories.find(c => c.active !== false && normalizeText(c.name) === targetNorm);
+            if (matchedCat) {
+                activeCategory = matchedCat.name;
+                pendingCategoryFilter = null;
+                renderCategoryPills();
+                filterProducts();
+                if (shouldScroll) {
+                    document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth' });
+                }
+                return true;
+            }
+
+            pendingCategoryFilter = rawCategory;
+            return false;
+        }
+
+        window.handleBannerLinkClick = function(event, link) {
+            const targetCategory = extractCategoryFromLink(link);
+            if (targetCategory) {
+                event.preventDefault();
+                applyCategoryFromLink(targetCategory, true);
+            }
+        };
+
+        function checkInitialUrlCategory() {
+            const fromHash = extractCategoryFromLink(window.location.hash);
+            const fromSearch = extractCategoryFromLink(window.location.search);
+            const initialCat = fromHash || fromSearch;
+            if (initialCat) {
+                pendingCategoryFilter = initialCat;
+                applyCategoryFromLink(initialCat, true);
+            }
+        }
 
         function updateHeroWhatsAppLink() {
             const heroWaBtn = document.getElementById('hero-wa-button');
@@ -593,6 +663,7 @@
 
         async function initAuthAndData() {
             updateHeroWhatsAppLink();
+            checkInitialUrlCategory();
             try {
                 if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
                     await signInWithCustomToken(auth, __initial_auth_token);
@@ -620,6 +691,9 @@
             // Realtime Categories Subscriber
             onSnapshot(categoriesColRef, (snap) => {
                 categories = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                if (pendingCategoryFilter) {
+                    applyCategoryFromLink(pendingCategoryFilter, true);
+                }
                 // Se a categoria selecionada no filtro público acabou de ser ocultada, volta para "Todas"
                 const activeCatObj = categories.find(c => c.name === activeCategory);
                 if (activeCategory !== "Todas" && (!activeCatObj || activeCatObj.active === false)) {
@@ -745,6 +819,7 @@
 
         window.setFilterCategory = function(cat) {
             activeCategory = cat;
+            pendingCategoryFilter = null;
             renderCategoryPills();
             filterProducts();
         };
@@ -957,9 +1032,10 @@
 
             track.innerHTML = visibleBanners.map(b => {
                 const imgTag = `<img src="${b.imageUrl}" alt="Banner Promocional" class="w-full max-w-[960px] aspect-video object-contain rounded-2xl mx-auto shadow-2xl">`;
+                const escapedLink = String(b.link || '').replace(/'/g, "\\'");
                 return `
                     <div class="w-full flex-shrink-0 flex items-center justify-center">
-                        ${b.link ? `<a href="${b.link}" ${b.link.startsWith('http') ? 'target="_blank"' : ''} class="block w-full flex justify-center">${imgTag}</a>` : imgTag}
+                        ${b.link ? `<a href="${b.link}" onclick="window.handleBannerLinkClick(event, '${escapedLink}')" ${b.link.startsWith('http') ? 'target="_blank"' : ''} class="block w-full flex justify-center">${imgTag}</a>` : imgTag}
                     </div>
                 `;
             }).join('');
